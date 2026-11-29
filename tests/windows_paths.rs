@@ -114,3 +114,25 @@ fn a_refused_folder_is_left_off_too() {
     assert!(!dir.path().join("con").exists());
     assert!(repo.index().unwrap().get_path(Path::new("con/a.md"), 0).is_some());
 }
+
+#[test]
+fn a_change_to_a_refused_path_is_not_reported_as_a_conflict() {
+    let (_dir, repo) = repo();
+    let before = tree(&repo, &[(REFUSED, "v1")]);
+    checkout(&repo, before, CheckoutBuilder::new().force()).unwrap();
+    commit(&repo, before);
+
+    let after = tree(&repo, &[(REFUSED, "v2")]);
+    let mut conflicts = vec![];
+    let mut opts = CheckoutBuilder::new();
+    opts.allow_conflicts(true)
+        .notify_on(git2::CheckoutNotificationType::CONFLICT)
+        .notify(|_, path, _, _, _| {
+            conflicts.push(path.map(Path::to_path_buf));
+            false
+        });
+    checkout(&repo, after, &mut opts).unwrap();
+    drop(opts);
+
+    assert_eq!(conflicts, vec![]);
+}

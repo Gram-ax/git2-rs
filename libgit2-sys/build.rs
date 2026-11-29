@@ -119,8 +119,13 @@ The build is now aborting. To disable, unset the variable or use `LIBGIT2_NO_VEN
     let checkout = "libgit2/src/libgit2/checkout.c";
     patch_file_str(
         checkout,
-        "\nstatic int checkout_get_actions(\n",
-        "\n#include \"gramax_checkout.h\"\n\nstatic int checkout_get_actions(\n",
+        "\nstatic int checkout_action_common(\n",
+        "\n#include \"gramax_checkout.h\"\n\nstatic int checkout_action_common(\n",
+    );
+    patch_file_str(
+        checkout,
+        "\tgit_checkout_notify_t notify = GIT_CHECKOUT_NOTIFY_NONE;\n\n\tif ((data->strategy & GIT_CHECKOUT_UPDATE_ONLY) != 0)",
+        "\tgit_checkout_notify_t notify = GIT_CHECKOUT_NOTIFY_NONE;\n\n\tif (gramax_verify_paths(data, action, delta) < 0)\n\t\treturn -1;\n\tif (*action & CHECKOUT_ACTION__SKIP_WORKDIR)\n\t\treturn checkout_notify(data, (*action & CHECKOUT_ACTION__UPDATE_BLOB) ? GIT_CHECKOUT_NOTIFY_UPDATED : GIT_CHECKOUT_NOTIFY_NONE, delta, wd);\n\n\tif ((data->strategy & GIT_CHECKOUT_UPDATE_ONLY) != 0)",
     );
     patch_file_str(
         checkout,

@@ -1,7 +1,7 @@
 /*
  * Gramax: paths Windows refuses stay in git and never reach the disk.
  *
- * Included into `src/libgit2/checkout.c` by `build.rs`, right before `checkout_get_actions`.
+ * Included into `src/libgit2/checkout.c` by `build.rs`, right before `checkout_action_common`.
  *
  * Upstream libgit2 stops the whole checkout on a path like `Шаблон "А".rtf` or `con.md` on Windows
  * (`checkout_verify_paths`): a repository with one such file cannot be cloned, pulled or switched there.
@@ -54,8 +54,12 @@ static bool gramax_is_refused(git_repository *repo, int action, const git_diff_d
  * In place of `checkout_verify_paths`. A path Windows refuses gets an action from the target alone —
  * there is never a file on disk to compare with: gone from the target, its index entry goes too;
  * otherwise the entry becomes the target's blob. Either way the disk is not touched.
+ *
+ * Called first in `checkout_action_common`, before the action is reported: the missing file would
+ * otherwise reach a notify callback as a conflict. Called again in `checkout_get_actions`, for the
+ * actions that never pass through there; a second call changes nothing.
  */
-static int gramax_verify_paths(checkout_data *data, int *action, git_diff_delta *delta)
+static int gramax_verify_paths(checkout_data *data, int *action, const git_diff_delta *delta)
 {
 	unsigned int everywhere = (GIT_PATH_REJECT_WORKDIR_DEFAULTS) & ~GRAMAX_WIN32_REJECT;
 	unsigned int win32 = gramax_win32_reject();
