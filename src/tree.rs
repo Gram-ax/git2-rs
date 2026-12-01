@@ -192,6 +192,19 @@ impl<'repo> Tree<'repo> {
         }
     }
 
+    /// Like `get_path`, with the path exactly as the tree stores it.
+    ///
+    /// `get_path` rewrites a `Path` for the platform: on Windows a `\\` becomes
+    /// `/` and `C:a` is refused, so a path committed elsewhere could not be named.
+    pub fn get_path_bytes(&self, path: &[u8]) -> Result<TreeEntry<'static>, Error> {
+        let path = CString::new(path)?;
+        let mut ret = ptr::null_mut();
+        unsafe {
+            try_call!(raw::git_tree_entry_bypath(&mut ret, &*self.raw(), path));
+            Ok(Binding::from_raw(ret))
+        }
+    }
+
     /// Casts this Tree to be usable as an `Object`
     pub fn as_object(&self) -> &Object<'repo> {
         unsafe { &*(self as *const _ as *const Object<'repo>) }

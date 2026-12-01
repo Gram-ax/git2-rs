@@ -405,6 +405,19 @@ impl Index {
         }
     }
 
+    /// Like `get_path`, with the path exactly as the index stores it.
+    pub fn get_path_bytes(&self, path: &[u8], stage: i32) -> Option<IndexEntry> {
+        let path = CString::new(path).ok()?;
+        unsafe {
+            let ptr = call!(raw::git_index_get_bypath(self.raw, path, stage as c_int));
+            if ptr.is_null() {
+                None
+            } else {
+                Some(Binding::from_raw(*ptr))
+            }
+        }
+    }
+
     /// Does this index have conflicts?
     ///
     /// Returns `true` if the index contains conflicts, `false` if it does not.
@@ -501,6 +514,27 @@ impl Index {
         let path = path_to_repo_path(path)?;
         unsafe {
             try_call!(raw::git_index_remove_bypath(self.raw, path));
+        }
+        Ok(())
+    }
+
+    /// Like `remove_path`, with the path exactly as the index stores it.
+    ///
+    /// `remove_path` rewrites a `Path` for the platform: on Windows a `\\` becomes
+    /// `/` and `C:a` is refused, so a path committed elsewhere could not be named.
+    pub fn remove_path_bytes(&mut self, path: &[u8]) -> Result<(), Error> {
+        let path = CString::new(path)?;
+        unsafe {
+            try_call!(raw::git_index_remove_bypath(self.raw, path));
+        }
+        Ok(())
+    }
+
+    /// Like `conflict_remove`, with the path exactly as the index stores it.
+    pub fn conflict_remove_bytes(&mut self, path: &[u8]) -> Result<(), Error> {
+        let path = CString::new(path)?;
+        unsafe {
+            try_call!(raw::git_index_conflict_remove(self.raw, path));
         }
         Ok(())
     }

@@ -136,3 +136,35 @@ fn a_change_to_a_refused_path_is_not_reported_as_a_conflict() {
 
     assert_eq!(conflicts, vec![]);
 }
+
+#[test]
+fn byte_paths_name_an_entry_exactly() {
+    let (_dir, repo) = repo();
+    let blob = repo.blob(b"x").unwrap();
+    let mut index = repo.index().unwrap();
+    for path in [&b"Q:A.md"[..], b"a\\b.md", b"a/b.md"] {
+        let entry = git2::IndexEntry {
+            ctime: git2::IndexTime::new(0, 0),
+            mtime: git2::IndexTime::new(0, 0),
+            dev: 0,
+            ino: 0,
+            mode: 0o100644,
+            uid: 0,
+            gid: 0,
+            file_size: 0,
+            id: blob,
+            flags: 0,
+            flags_extended: 0,
+            path: path.to_vec(),
+        };
+        index.add(&entry).unwrap();
+    }
+    let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
+
+    assert!(index.get_path_bytes(b"Q:A.md", 0).is_some());
+    assert_eq!(tree.get_path_bytes(b"a\\b.md").unwrap().id(), blob);
+
+    index.remove_path_bytes(b"a\\b.md").unwrap();
+    assert!(index.get_path_bytes(b"a\\b.md", 0).is_none());
+    assert!(index.get_path_bytes(b"a/b.md", 0).is_some());
+}
