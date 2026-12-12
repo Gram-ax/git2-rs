@@ -46,6 +46,5 @@ fn main() {
     cfg.skip_roundtrip(|t| t == "git_clone_options" || t == "git_submodule_update_options");
 
     cfg.skip_type(|t| t == "__enum_ty");
-    cfg.skip_fn(|f| f == "git_filter_buffered_stream_new");
     cfg.generate("../libgit2-sys/lib.rs", "all.rs");
 }

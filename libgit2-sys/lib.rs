@@ -8,7 +8,7 @@ extern crate libz_sys as libz;
 use libc::{c_char, c_int, c_uchar, c_uint, c_ushort, c_void, size_t};
 #[cfg(feature = "ssh")]
 use libssh2_sys as libssh2;
-use std::ffi::{c_str, CStr};
+use std::ffi::CStr;
 
 pub const GIT_OID_RAWSZ: usize = 20;
 pub const GIT_OID_HEXSZ: usize = GIT_OID_RAWSZ * 2;
@@ -2148,7 +2148,7 @@ pub const GIT_FILTER_VERSION: c_uint = 1;
 #[repr(C)]
 pub struct git_filter_options {
     pub version: c_uint,
-    pub flags: git_filter_flag_t,
+    pub flags: u32,
     pub commit_id: *mut git_oid,
     pub attr_commit_id: git_oid,
 }
@@ -2161,7 +2161,7 @@ pub enum git_filter_source {}
 
 pub type git_filter_init_fn = Option<extern "C" fn(filter: *mut git_filter) -> c_int>;
 
-pub type git_filter_shutdown_fn = Option<extern "C" fn(filter: *mut git_filter) -> c_int>;
+pub type git_filter_shutdown_fn = Option<extern "C" fn(filter: *mut git_filter)>;
 
 pub type git_filter_check_fn = Option<
     extern "C" fn(
@@ -4547,22 +4547,6 @@ extern "C" {
     pub fn git_filter_source_mode(src: *const git_filter_source) -> git_filter_mode_t;
 
     pub fn git_filter_source_flags(src: *const git_filter_source) -> u32;
-
-    pub fn git_filter_buffered_stream_new(
-        out: *mut *mut git_writestream,
-        filter: *mut git_filter,
-        write_fn: extern "C" fn(
-            *mut git_filter,
-            *mut *mut c_void,
-            *mut git_buf,
-            *const git_buf,
-            *const git_filter_source,
-        ) -> c_int,
-        temp_buf: *mut git_buf,
-        payload: *mut *mut c_void,
-        source: *const git_filter_source,
-        target: *mut git_writestream,
-    ) -> c_int;
 }
 
 pub fn init() {
