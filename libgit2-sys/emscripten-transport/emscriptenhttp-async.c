@@ -26,21 +26,28 @@ typedef struct {
 
 } emscriptenhttp_subtransport;
 
-EM_JS(int, em_git_http_get, (const char *url, size_t buf_size), {
+EM_JS(int, em_git_http_open,
+      (const char *url, size_t buf_size, int post,
+       char **custom_headers, size_t header_count), {
   return Asyncify.handleAsync(async () => {
     const urlString = UTF8ToString(url);
-    return await Module.em_git_http_init(urlString, buf_size);
-  });
-});
-
-EM_JS(int, em_git_http_post, (const char *url, size_t buf_size), {
-  return Asyncify.handleAsync(async () => {
-    const urlString = UTF8ToString(url);
-    return await Module.em_git_http_init(urlString, buf_size, 'POST', {
-      'Content-Type' : urlString.indexOf('git-upload-pack') > 0
+    const headers = new Headers();
+    if (header_count) {
+      // wasm32 pointers are four bytes. Read the current memory in this worker.
+      const pointers = new Uint32Array(wasmMemory.buffer, custom_headers, header_count);
+      for (const pointer of pointers) {
+        const header = UTF8ToString(pointer);
+        const separator = header.indexOf(':');
+        if (separator > 0)
+          headers.append(header.slice(0, separator), header.slice(separator + 1));
+      }
+    }
+    if (post && !headers.has('content-type')) {
+      headers.set('content-type', urlString.endsWith('/git-upload-pack')
           ? 'application/x-git-upload-pack-request'
-          : 'application/x-git-receive-pack-request'
-    });
+          : 'application/x-git-receive-pack-request');
+    }
+    return await Module.em_git_http_init(urlString, buf_size, post ? 'POST' : 'GET', headers);
   });
 });
 
@@ -53,6 +60,15 @@ EM_JS(size_t, em_http_read, (int connectionNo, char *buffer, size_t buf_size), {
 EM_JS(void, em_http_free, (int connectionNo), {
   return Asyncify.handleAsync(async () => { return await Module.em_http_free(connectionNo); });
 });
+
+static int emscriptenhttp_stream_open(emscriptenhttp_stream *s, int post) {
+  emscriptenhttp_subtransport *t =
+      (emscriptenhttp_subtransport *)s->parent.subtransport;
+  const git_strarray *headers = &t->owner->connect_opts.custom_headers;
+
+  return em_git_http_open(s->service_url, DEFAULT_BUFSIZE, post,
+                          headers->strings, headers->count);
+}
 
 static void emscriptenhttp_stream_free(git_smart_subtransport_stream *stream) {
   emscriptenhttp_stream *s = (emscriptenhttp_stream *)stream;
@@ -71,7 +87,7 @@ static int emscriptenhttp_stream_read(git_smart_subtransport_stream *stream,
   emscriptenhttp_stream *s = (emscriptenhttp_stream *)stream;
 
   if (s->connectionNo == -1) {
-    s->connectionNo = em_git_http_get(s->service_url, DEFAULT_BUFSIZE);
+    s->connectionNo = emscriptenhttp_stream_open(s, 0);
   }
 
   int read = em_http_read(s->connectionNo, buffer, buf_size);
@@ -98,7 +114,7 @@ emscriptenhttp_stream_write_single(git_smart_subtransport_stream *stream,
   emscriptenhttp_stream *s = (emscriptenhttp_stream *)stream;
 
   if (s->connectionNo == -1) {
-    s->connectionNo = em_git_http_post(s->service_url, DEFAULT_BUFSIZE);
+    s->connectionNo = emscriptenhttp_stream_open(s, 1);
   }
 
   EM_ASM(
